@@ -40,6 +40,20 @@
       "matchPackageNames": [
         "php/php-src"
       ],
+      "matchCurrentVersion": "8.6.*",
+      "allowedVersions": "<8.7"
+    },
+    {
+      "matchPackageNames": [
+        "php/php-src"
+      ],
+      "matchCurrentVersion": "8.5.*",
+      "allowedVersions": "<8.6"
+    },
+    {
+      "matchPackageNames": [
+        "php/php-src"
+      ],
       "matchCurrentVersion": "8.4.*",
       "allowedVersions": "<8.5"
     },
@@ -56,13 +70,6 @@
       ],
       "matchCurrentVersion": "8.2.*",
       "allowedVersions": "<8.3"
-    },
-    {
-      "matchPackageNames": [
-        "php/php-src"
-      ],
-      "matchCurrentVersion": "8.1.*",
-      "allowedVersions": "<8.2"
     },
     {
       "matchDatasources": [

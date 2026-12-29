@@ -92,7 +92,7 @@ COPY --link rootfs/ /
 # renovate: datasource=github-releases depName=php-memcached-dev/php-memcached
 ARG MEMCACHED_VERSION=3.4.0
 # renovate: datasource=github-releases depName=krakjoe/apcu extractVersion=^v(?<version>.*)$
-ARG APCU_VERSION=5.1.28
+ARG APCU_VERSION=5.2.0
 # renovate: datasource=github-releases depName=Imagick/imagick
 ARG IMAGICK_VERSION=3.8.1
 # renovate: datasource=github-releases depName=mongodb/mongo-php-driver
@@ -101,8 +101,9 @@ ARG XDEBUG_VERSION
 # renovate: datasource=github-releases depName=maxmind/MaxMind-DB-Reader-php extractVersion=^v(?<version>.*)$
 ARG MAXMIND_READER_VERSION=1.15.0
 
+# PHP 8.6 removed the XtOffsetOf alias still used by Imagick 3.8.1.
 RUN pie install apcu/apcu:$APCU_VERSION && \
-    pie install imagick/imagick:$IMAGICK_VERSION
+    CPPFLAGS=-DXtOffsetOf=offsetof pie install imagick/imagick:$IMAGICK_VERSION
 
 RUN <<EOT
   set -eux
@@ -124,9 +125,14 @@ RUN <<EOT
 
   git clone -b php8.x https://github.com/awslabs/aws-elasticache-cluster-client-memcached-for-php.git
   cd aws-elasticache-cluster-client-memcached-for-php
-  # Use Zend APIs available across PHP 8.1-8.5, including the removed 8.5 wrappers.
+  # PHP 8.5 and 8.6 removed these Zend wrappers.
   sed -i 's@ext/standard/php_smart_string.h@Zend/zend_smart_string.h@' php_memcached_private.h
   sed -i 's/zend_exception_get_default()/zend_ce_exception/g' php_memcached.c
+  sed -i 's/XtOffsetOf(/offsetof(/g; s/zval_dtor(/zval_ptr_dtor_nogc(/g' php_memcached.c
+  # PHP 8.6 passes the session save path as a zend_string.
+  if [[ $BUILD_VERSION == 8.6.* ]]; then
+    sed -i 's/(save_path/(ZSTR_VAL(save_path)/g; s/, save_path);/, ZSTR_VAL(save_path));/' php_memcached_session.c
+  fi
   phpize
   mkdir BUILD
   cd BUILD
@@ -161,6 +167,10 @@ ADD --link https://raw.githubusercontent.com/maxmind/MaxMind-DB-Reader-php/v$MAX
 RUN cp /bitnami/blacksmith-sandbox/php-${BUILD_VERSION}/LICENSE /opt/bitnami/php/licenses/php-$BUILD_VERSION.txt
 RUN mkdir -p /opt/bitnami/php/lib && ln -sv ../etc/php.ini /opt/bitnami/php/lib/php.ini
 
+# OPcache is built into PHP since 8.5.
+RUN if php -n -r 'exit(extension_loaded("Zend OPcache") ? 0 : 1);'; then \
+      sed -i '/^zend_extension = opcache$/d' /opt/bitnami/php/etc/php.ini; \
+    fi
 RUN php -i # Test run executable
 
 ARG DIRS_TO_TRIM="/opt/bitnami/php/lib/php/test \
